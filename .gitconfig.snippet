@@ -1,0 +1,28 @@
+# Snippet for ~/.gitconfig — leaves [user] and [credential] blocks alone.
+# Apply with: git config --global <key> <value>  (see install.sh).
+
+[init]
+	defaultBranch = main
+[pull]
+	rebase = false
+[push]
+	autoSetupRemote = true
+	default = simple
+[branch]
+	sort = -committerdate
+[color]
+	ui = auto
+[core]
+	editor = vim
+	pager = delta
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true
+	line-numbers = true
+[merge]
+	conflictstyle = zdiff3
+[rerere]
+	enabled = true
+[fetch]
+	prune = true

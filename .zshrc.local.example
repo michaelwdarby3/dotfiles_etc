@@ -1,0 +1,16 @@
+# ~/.zshrc.local — per-machine overrides (not committed)
+#
+# Examples:
+#
+# Work-specific aliases:
+#   alias gw='cd ~/work && ls'
+#
+# Secrets / API keys (prefer a real secret store, but fine here for dev):
+#   export OPENAI_API_KEY="..."
+#   export ANTHROPIC_API_KEY="..."
+#
+# Per-machine PATH additions:
+#   export PATH="$HOME/.cargo/bin:$PATH"
+#
+# Toggle prompt tweaks without editing tracked .zshrc:
+#   SPACESHIP_TIME_SHOW=true
