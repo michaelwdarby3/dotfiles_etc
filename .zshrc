@@ -49,11 +49,10 @@ HISTSIZE=10000
 SAVEHIST=10000
 setopt HIST_IGNORE_DUPS HIST_IGNORE_SPACE APPEND_HISTORY SHARE_HISTORY HIST_REDUCE_BLANKS
 
-# ---------- fzf, zoxide, direnv, mise ----------
+# ---------- fzf, zoxide, direnv ----------
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
 command -v direnv >/dev/null && eval "$(direnv hook zsh)"
-command -v mise   >/dev/null && eval "$(mise activate zsh)"
 
 # ---------- Aliases for new tools ----------
 alias lg='lazygit'

@@ -19,7 +19,7 @@ fi
 
 say "Installing modern CLI tools"
 brew install bat eza fd ripgrep fzf zoxide git-delta tldr \
-             zellij direnv mise lazygit gum
+             zellij direnv lazygit gum
 brew install --cask font-meslo-lg-nerd-font raycast
 
 say "Configuring fzf"
@@ -82,10 +82,6 @@ for d in "$HOME"/sfc/project_*; do
     sed "s/<N>/$n/g" "$REPO/templates/envrc-template" > "$d/.envrc"
     direnv allow "$d" 2>/dev/null || true
   fi
-  # Trust any mise.toml inside the project's repo checkouts so cd doesn't warn.
-  while IFS= read -r -d '' mt; do
-    mise trust "$mt" 2>/dev/null || true
-  done < <(find "$d" -maxdepth 3 -name 'mise.toml' -print0 2>/dev/null)
 done
 
 say "Linking Raycast scripts (point Raycast at ~/.config/raycast-scripts)"
@@ -118,8 +114,7 @@ cat <<'EOF'
   1. iTerm2 → Preferences → Profiles → Text → Font → "MesloLGS NF"
   2. Raycast → Settings → Extensions → Script Commands → Add Directory
      point it at:  ~/.config/raycast-scripts
-  3. Inside any repo with a mise.toml, run `mise trust` once.
-  4. exec zsh
+  3. exec zsh
 
 Usage:
   proj            # fzf picker over the 5 SFC projects

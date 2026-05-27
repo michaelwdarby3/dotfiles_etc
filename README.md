@@ -17,7 +17,7 @@ Open a new shell or `exec zsh`.
 ## What gets installed
 
 - **Homebrew CLI:** bat, eza, fd, ripgrep, fzf, zoxide, git-delta, tldr,
-  zellij, direnv, mise, lazygit, gum.
+  zellij, direnv, lazygit, gum.
 - **Nerd Font:** font-meslo-lg-nerd-font (required for spaceship glyphs).
 - **oh-my-zsh** + plugins: `git`, `zsh-autosuggestions`, `zsh-syntax-highlighting`.
 - **Spaceship prompt** (theme) with the single-line config.
