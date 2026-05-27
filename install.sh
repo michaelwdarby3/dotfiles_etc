@@ -18,7 +18,8 @@ if ! command -v brew >/dev/null; then
 fi
 
 say "Installing modern CLI tools"
-brew install bat eza fd ripgrep fzf zoxide git-delta tldr
+brew install bat eza fd ripgrep fzf zoxide git-delta tldr \
+             zellij direnv mise lazygit gum
 brew install --cask font-meslo-lg-nerd-font
 
 say "Configuring fzf"
@@ -60,6 +61,32 @@ if [ ! -e "$HOME/.zshrc.local" ]; then
   cp "$REPO/.zshrc.local.example" "$HOME/.zshrc.local"
 fi
 
+# ---------- 4b. SFC parallel-project tooling ----------
+say "Installing SFC project launcher (proj) and dashboard (pulse)"
+mkdir -p "$HOME/.local/bin"
+link "$REPO/bin/proj"  "$HOME/.local/bin/proj"
+link "$REPO/bin/pulse" "$HOME/.local/bin/pulse"
+
+say "Installing zellij layout"
+mkdir -p "$HOME/.config/zellij/layouts"
+link "$REPO/config/zellij/layouts/sfc-project.kdl" "$HOME/.config/zellij/layouts/sfc-project.kdl"
+
+say "Seeding .envrc into existing ~/sfc/project_<N>/ folders"
+for d in "$HOME"/sfc/project_*; do
+  [ -d "$d" ] || continue
+  n="${d##*project_}"
+  if [ ! -e "$d/.envrc" ]; then
+    sed "s/<N>/$n/g" "$REPO/templates/envrc-template" > "$d/.envrc"
+    direnv allow "$d" 2>/dev/null || true
+  fi
+done
+
+say "Linking Raycast scripts (point Raycast at ~/.config/raycast-scripts)"
+mkdir -p "$HOME/.config/raycast-scripts"
+for s in "$REPO"/config/raycast-scripts/*.sh; do
+  link "$s" "$HOME/.config/raycast-scripts/$(basename "$s")"
+done
+
 # ---------- 5. gitconfig defaults ----------
 say "Setting gitconfig defaults"
 git config --global init.defaultBranch main
@@ -79,7 +106,16 @@ git config --global fetch.prune true
 
 cat <<'EOF'
 
-✅ Done. Final manual step:
-   iTerm2 → Preferences → Profiles → Text → Font → "MesloLGS NF"
-   Then: exec zsh
+✅ Done. Final manual steps:
+
+  1. iTerm2 → Preferences → Profiles → Text → Font → "MesloLGS NF"
+  2. Raycast → Settings → Extensions → Script Commands → Add Directory
+     point it at:  ~/.config/raycast-scripts
+  3. Inside any repo with a mise.toml, run `mise trust` once.
+  4. exec zsh
+
+Usage:
+  proj            # fzf picker over the 5 SFC projects
+  proj 3          # switch iTerm2 + zellij session into project_3
+  pulse           # one-screen status across all 5 projects
 EOF

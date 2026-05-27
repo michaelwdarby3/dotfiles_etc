@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# pulse — at-a-glance status across all SFC projects.
+#
+# For each ~/sfc/project_<N>/<repo>:
+#   - current branch
+#   - dirty/clean
+#   - latest CI run on this branch (status/conclusion)
+#   - count of open PRs authored by me on the repo
+#   - whether a zellij session "project-<N>" is alive
+#
+# Parallelizes the GH calls (slow part).
+
+set -euo pipefail
+
+SFC_ROOT="${SFC_ROOT:-$HOME/sfc}"
+SHOW_HEADER="${PULSE_HEADER:-1}"
+
+projects() {
+  for d in "$SFC_ROOT"/project_*; do
+    [ -d "$d" ] || continue
+    basename "$d" | sed 's/^project_//'
+  done | sort -n
+}
+
+project_workdir() {
+  local first
+  first="$(find "$1" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | head -1)"
+  if [ -n "$first" ] && [ -d "$first/.git" ]; then
+    printf '%s' "$first"
+  else
+    printf '%s' "$1"
+  fi
+}
+
+repo_slug() {
+  git -C "$1" remote get-url origin 2>/dev/null \
+    | sed -E 's|^git@github.com:|https://github.com/|; s|^https://[^/]+/||; s|\.git$||' \
+    | head -1
+}
+
+row_for() {
+  local n="$1"
+  local proj_dir="$SFC_ROOT/project_$n"
+  local workdir; workdir="$(project_workdir "$proj_dir")"
+
+  if [ ! -d "$workdir/.git" ]; then
+    printf '%s\t%s\t-\t-\t-\t-\t-\n' "$n" "(empty)"
+    return
+  fi
+
+  local repo_name; repo_name="$(basename "$workdir")"
+  local branch; branch="$(git -C "$workdir" branch --show-current 2>/dev/null || echo '?')"
+  local dirty="clean"
+  [ -n "$(git -C "$workdir" status --porcelain 2>/dev/null)" ] && dirty="dirty"
+
+  local slug; slug="$(repo_slug "$workdir")"
+  local ci="-" prs="-"
+  if [ -n "$slug" ] && command -v gh >/dev/null; then
+    ci="$(gh -R "$slug" run list --branch "$branch" --limit 1 \
+        --json status,conclusion \
+        --jq '.[0] | "\(.status)/\(.conclusion // "—")"' 2>/dev/null || echo '?')"
+    [ -z "$ci" ] && ci="-"
+    prs="$(gh -R "$slug" pr list --author @me --state open --json number \
+        --jq 'length' 2>/dev/null || echo '?')"
+  fi
+
+  local session="-"
+  if zellij list-sessions -s 2>/dev/null | awk '{print $1}' | grep -qx "project-$n"; then
+    session="alive"
+  fi
+
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$n" "$repo_name" "$branch" "$dirty" "$ci" "$prs" "$session"
+}
+
+main() {
+  [ "$SHOW_HEADER" = "1" ] && command -v gum >/dev/null && \
+    gum style --bold --foreground=212 \
+      "SFC project pulse — $(date '+%a %b %d %H:%M')"
+
+  tmpdir="$(mktemp -d)"
+  trap 'rm -rf "$tmpdir"' EXIT
+
+  # Run row_for in parallel, sort by project num at the end.
+  while read -r n; do
+    ( row_for "$n" >"$tmpdir/$n" ) &
+  done < <(projects)
+  wait
+
+  {
+    printf 'P\tREPO\tBRANCH\tDIRTY\tCI\tPRs\tSESSION\n'
+    for f in "$tmpdir"/*; do cat "$f"; done | sort -n
+  } | column -t -s $'\t'
+}
+
+main

@@ -49,11 +49,41 @@ HISTSIZE=10000
 SAVEHIST=10000
 setopt HIST_IGNORE_DUPS HIST_IGNORE_SPACE APPEND_HISTORY SHARE_HISTORY HIST_REDUCE_BLANKS
 
-# ---------- fzf, zoxide ----------
+# ---------- fzf, zoxide, direnv, mise ----------
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
+command -v direnv >/dev/null && eval "$(direnv hook zsh)"
+command -v mise   >/dev/null && eval "$(mise activate zsh)"
+
+# ---------- Aliases for new tools ----------
+alias lg='lazygit'
+alias p='proj'
+
+# ---------- SFC project indicator on the right side of the prompt ----------
+autoload -Uz add-zsh-hook
+sfc_rprompt() {
+    if [[ -n "${SFC_PROJECT_NUM:-}" ]]; then
+        case "$SFC_PROJECT_NUM" in
+            1) local col=red ;;
+            2) local col=green ;;
+            3) local col=cyan ;;
+            4) local col=magenta ;;
+            5) local col=yellow ;;
+            *) local col=white ;;
+        esac
+        RPROMPT="%F{$col}[P${SFC_PROJECT_NUM}]%f"
+    else
+        RPROMPT=""
+    fi
+}
+add-zsh-hook precmd sfc_rprompt
 
 # ---------- Custom helpers ----------
+# claude with discord development channels loaded
+claudex() {
+    claude --dangerously-load-development-channels server:discord "$@"
+}
+
 # git new branch — auto-detects project number from cwd
 gn() {
     local proj_num prefix

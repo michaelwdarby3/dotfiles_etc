@@ -1,0 +1,31 @@
+// sfc-project — default layout for a parallel SFC project session.
+// Used by `proj <N>` when creating a new zellij session.
+
+layout {
+    default_tab_template {
+        children
+        pane size=1 borderless=true {
+            plugin location="zellij:status-bar"
+        }
+    }
+
+    // Main work tab: claude on the left (60%), shell on the right (40%).
+    tab name="work" focus=true {
+        pane split_direction="vertical" {
+            pane name="claude" size="60%" {
+                command "claude"
+            }
+            pane name="shell" size="40%"
+        }
+    }
+
+    // Git tab: lazygit gets its own tab so it doesn't share key bindings.
+    tab name="git" {
+        pane {
+            command "lazygit"
+        }
+    }
+
+    // Spare tab for ad-hoc commands (tail logs, run servers, etc.).
+    tab name="logs"
+}

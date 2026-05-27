@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# proj — SFC parallel-project switcher.
+#
+# Usage:
+#   proj            # fzf picker over the 5 projects
+#   proj 3          # switch to project 3 (creates or attaches zellij session "project-3")
+#   proj list       # list project numbers + repo names
+#   proj status     # alias for `pulse`
+#
+# Conventions:
+#   ~/sfc/project_<N>/<repo>            # canonical work tree (first dir wins if multiple)
+#   zellij session name:  project-<N>
+#   iTerm2 tab title:     P<N>
+#   tab color:            from PROJ_COLORS map below
+
+set -euo pipefail
+
+SFC_ROOT="${SFC_ROOT:-$HOME/sfc}"
+
+# Project number → iTerm2 tab color (hex RGB)
+declare -A PROJ_COLORS=(
+  [1]="ff5555"   # red
+  [2]="50fa7b"   # green
+  [3]="8be9fd"   # cyan
+  [4]="bd93f9"   # purple
+  [5]="ffb86c"   # orange
+)
+
+projects() {
+  for d in "$SFC_ROOT"/project_*; do
+    [ -d "$d" ] || continue
+    basename "$d" | sed 's/^project_//'
+  done | sort -n
+}
+
+# Pick the first repo inside the project folder (the "main" checkout).
+project_workdir() {
+  local proj_dir="$1"
+  local first
+  first="$(find "$proj_dir" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | head -1)"
+  if [ -n "$first" ] && [ -d "$first/.git" ]; then
+    printf '%s' "$first"
+  else
+    printf '%s' "$proj_dir"
+  fi
+}
+
+set_tab_color() {
+  local num="$1"
+  local hex="${PROJ_COLORS[$num]:-}"
+  [ -z "$hex" ] && return 0
+  local r=$((16#${hex:0:2})) g=$((16#${hex:2:2})) b=$((16#${hex:4:2}))
+  printf '\033]6;1;bg;red;brightness;%d\a' "$r"
+  printf '\033]6;1;bg;green;brightness;%d\a' "$g"
+  printf '\033]6;1;bg;blue;brightness;%d\a' "$b"
+}
+
+go_to() {
+  local num="$1"
+  local proj_dir="$SFC_ROOT/project_$num"
+  [ -d "$proj_dir" ] || { echo "No project at $proj_dir" >&2; exit 1; }
+
+  local workdir; workdir="$(project_workdir "$proj_dir")"
+  set_tab_color "$num"
+  printf '\033]0;P%s\007' "$num"
+
+  # Already inside a zellij session — spawn a fresh iTerm2 tab for the target instead.
+  if [ -n "${ZELLIJ:-}" ]; then
+    if command -v osascript >/dev/null; then
+      osascript <<APPLESCRIPT >/dev/null
+tell application "iTerm2"
+  tell current window
+    create tab with default profile
+    tell current session of current tab to write text "proj $num"
+  end tell
+end tell
+APPLESCRIPT
+      exit 0
+    fi
+    echo "Already inside zellij session '$ZELLIJ_SESSION_NAME'. Detach (Ctrl-O d) and re-run, or run from a new terminal." >&2
+    exit 1
+  fi
+
+  local session="project-$num"
+  cd "$workdir"
+  if zellij list-sessions -s 2>/dev/null | awk '{print $1}' | grep -qx "$session"; then
+    exec zellij attach "$session"
+  else
+    exec zellij --layout sfc-project --session "$session"
+  fi
+}
+
+picker() {
+  if ! command -v fzf >/dev/null; then
+    echo "fzf not installed; pass a number explicitly: proj <N>" >&2
+    exit 2
+  fi
+  local choices=()
+  while read -r n; do
+    local repo workdir branch=""
+    workdir="$(project_workdir "$SFC_ROOT/project_$n")"
+    repo="$(basename "$workdir")"
+    if [ -d "$workdir/.git" ]; then
+      branch=" $(git -C "$workdir" branch --show-current 2>/dev/null)"
+    fi
+    choices+=("$n  $repo$branch")
+  done < <(projects)
+  local pick
+  pick="$(printf '%s\n' "${choices[@]}" | fzf --prompt='project> ' --height 30%)" || exit 0
+  [ -z "$pick" ] && exit 0
+  go_to "${pick%% *}"
+}
+
+case "${1:-}" in
+  "" | pick)  picker ;;
+  list)       projects ;;
+  status)     exec pulse ;;
+  [1-9])      go_to "$1" ;;
+  *)          echo "Usage: proj [N|list|status|pick]" >&2; exit 2 ;;
+esac
