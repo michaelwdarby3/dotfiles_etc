@@ -1,0 +1,5 @@
+# Per-project .envrc — drop into ~/sfc/project_<N>/, run `direnv allow`.
+# Replace <N> with the project number.
+
+export SFC_PROJECT_NUM=<N>
+export SFC_DISCORD_CHANNEL=project-<N>
