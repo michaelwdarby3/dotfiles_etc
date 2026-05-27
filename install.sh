@@ -82,6 +82,10 @@ for d in "$HOME"/sfc/project_*; do
     sed "s/<N>/$n/g" "$REPO/templates/envrc-template" > "$d/.envrc"
     direnv allow "$d" 2>/dev/null || true
   fi
+  # Trust any mise.toml inside the project's repo checkouts so cd doesn't warn.
+  while IFS= read -r -d '' mt; do
+    mise trust "$mt" 2>/dev/null || true
+  done < <(find "$d" -maxdepth 3 -name 'mise.toml' -print0 2>/dev/null)
 done
 
 say "Linking Raycast scripts (point Raycast at ~/.config/raycast-scripts)"
