@@ -20,7 +20,7 @@ fi
 say "Installing modern CLI tools"
 brew install bat eza fd ripgrep fzf zoxide git-delta tldr \
              zellij direnv mise lazygit gum
-brew install --cask font-meslo-lg-nerd-font
+brew install --cask font-meslo-lg-nerd-font raycast
 
 say "Configuring fzf"
 "$(brew --prefix)"/opt/fzf/install --key-bindings --completion --no-update-rc
