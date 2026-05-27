@@ -48,13 +48,23 @@ The setup is built around running 3-5 SFC sub-projects in parallel, one per
 
 Each `proj <N>` call:
 
-- Sets the iTerm2 tab title to `P<N>` and applies a project-specific tab color.
-- Attaches to a persistent zellij session named `project-<N>` (creates one
-  with the `sfc-project` layout if it doesn't exist).
-- Layout opens with claude (left) + shell (right) + a separate lazygit tab
-  + a spare logs tab.
+- Opens **two iTerm2 windows** for the project — one for Claude, one for you.
+- The current terminal becomes the "me" window (shell + lazygit tab + logs tab).
+- A new iTerm2 window opens with the "claude" session (one full-pane Claude).
+- Both windows get the project's tab color + a `P<N>-me` / `P<N>-claude` title.
+- Each window attaches to a persistent zellij session: `project-<N>` (me) and
+  `project-<N>-claude` (claude). Close iTerm2, reopen, `proj <N>` again — both
+  panes are still alive with their scrollback, Claude conversation, and any
+  long-running processes.
 - direnv exports `SFC_PROJECT_NUM=<N>` and `SFC_DISCORD_CHANNEL=project-<N>`
-  on cd, and the prompt shows `[P<N>]` on the right (colored per project).
+  on cd; the prompt shows `[P<N>]` on the right (colored per project).
+
+`proj <N>` opens both windows. If you only want one:
+
+```
+proj 3 me        # just the shell side, in the current terminal
+proj 3 claude    # just the claude side, in the current terminal
+```
 
 ### Discord channel mapping (optional)
 
@@ -81,7 +91,8 @@ Get IDs from Discord (Developer Mode → right-click → Copy Channel ID).
 .gitconfig.snippet                  # the bits applied by install.sh (reference)
 bin/proj                            # SFC project switcher
 bin/pulse                           # SFC pulse dashboard
-config/zellij/layouts/sfc-project.kdl   # default per-project zellij layout
+config/zellij/layouts/sfc-me.kdl        # "me" session: shell + lazygit + logs
+config/zellij/layouts/sfc-claude.kdl    # "claude" session: full-pane Claude
 config/raycast-scripts/*.sh         # Raycast script commands
 templates/envrc-template            # template seeded into ~/sfc/project_<N>/
 install.sh                          # idempotent installer

@@ -67,9 +67,12 @@ mkdir -p "$HOME/.local/bin"
 link "$REPO/bin/proj"  "$HOME/.local/bin/proj"
 link "$REPO/bin/pulse" "$HOME/.local/bin/pulse"
 
-say "Installing zellij layout"
+say "Installing zellij layouts (me + claude)"
 mkdir -p "$HOME/.config/zellij/layouts"
-link "$REPO/config/zellij/layouts/sfc-project.kdl" "$HOME/.config/zellij/layouts/sfc-project.kdl"
+link "$REPO/config/zellij/layouts/sfc-me.kdl"     "$HOME/.config/zellij/layouts/sfc-me.kdl"
+link "$REPO/config/zellij/layouts/sfc-claude.kdl" "$HOME/.config/zellij/layouts/sfc-claude.kdl"
+# Remove the old single layout if it was linked by a previous install.
+rm -f "$HOME/.config/zellij/layouts/sfc-project.kdl"
 
 say "Seeding .envrc into existing ~/sfc/project_<N>/ folders"
 for d in "$HOME"/sfc/project_*; do

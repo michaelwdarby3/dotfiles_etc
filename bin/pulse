@@ -64,13 +64,14 @@ row_for() {
         --jq 'length' 2>/dev/null || echo '?')"
   fi
 
-  local session="-"
-  if zellij list-sessions -s 2>/dev/null | awk '{print $1}' | grep -qx "project-$n"; then
-    session="alive"
-  fi
+  local sessions
+  sessions="$(zellij list-sessions -s 2>/dev/null || true)"
+  local me="-" claude="-"
+  if printf '%s\n' "$sessions" | grep -qx "project-$n";        then me="alive";     fi
+  if printf '%s\n' "$sessions" | grep -qx "project-$n-claude"; then claude="alive"; fi
 
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$n" "$repo_name" "$branch" "$dirty" "$ci" "$prs" "$session"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$n" "$repo_name" "$branch" "$dirty" "$ci" "$prs" "$me" "$claude"
 }
 
 main() {
@@ -88,7 +89,7 @@ main() {
   wait
 
   {
-    printf 'P\tREPO\tBRANCH\tDIRTY\tCI\tPRs\tSESSION\n'
+    printf 'P\tREPO\tBRANCH\tDIRTY\tCI\tPRs\tME\tCLAUDE\n'
     for f in "$tmpdir"/*; do cat "$f"; done | sort -n
   } | column -t -s $'\t'
 }

@@ -1,0 +1,17 @@
+// sfc-claude — the Claude session for an SFC project.
+// Single full-pane Claude. Nothing else.
+
+layout {
+    default_tab_template {
+        children
+        pane size=1 borderless=true {
+            plugin location="zellij:status-bar"
+        }
+    }
+
+    tab name="claude" focus=true {
+        pane {
+            command "claude"
+        }
+    }
+}

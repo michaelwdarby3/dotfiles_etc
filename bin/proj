@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
-# proj — SFC parallel-project switcher.
+# proj — SFC parallel-project switcher (dual window: claude + me).
 #
 # Usage:
-#   proj            # fzf picker over the 5 projects
-#   proj 3          # switch to project 3 (creates or attaches zellij session "project-3")
-#   proj list       # list project numbers + repo names
-#   proj status     # alias for `pulse`
+#   proj                # fzf picker; opens both windows for the chosen project
+#   proj 3              # open both windows for project_3 (claude + me)
+#   proj 3 me           # attach the current terminal to project_3's "me" session
+#   proj 3 claude       # attach the current terminal to project_3's "claude" session
+#   proj list           # list project numbers
+#   proj status         # alias for `pulse`
 #
-# Conventions:
-#   ~/sfc/project_<N>/<repo>            # canonical work tree (first dir wins if multiple)
-#   zellij session name:  project-<N>
-#   iTerm2 tab title:     P<N>
-#   tab color:            from PROJ_COLORS map below
+# Zellij session names:
+#   project-<N>          → "me" session (shell, lazygit, logs)
+#   project-<N>-claude   → "claude" session (one full-pane claude)
+#
+# iTerm2 tab title: P<N>-me or P<N>-claude.
+# Tab color is per-project (see PROJ_COLORS below).
 
 set -euo pipefail
 
 SFC_ROOT="${SFC_ROOT:-$HOME/sfc}"
 
-# Project number → iTerm2 tab color (hex RGB)
 declare -A PROJ_COLORS=(
   [1]="ff5555"   # red
   [2]="50fa7b"   # green
@@ -33,15 +35,13 @@ projects() {
   done | sort -n
 }
 
-# Pick the first repo inside the project folder (the "main" checkout).
 project_workdir() {
-  local proj_dir="$1"
   local first
-  first="$(find "$proj_dir" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | head -1)"
+  first="$(find "$1" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | head -1)"
   if [ -n "$first" ] && [ -d "$first/.git" ]; then
     printf '%s' "$first"
   else
-    printf '%s' "$proj_dir"
+    printf '%s' "$1"
   fi
 }
 
@@ -50,71 +50,106 @@ set_tab_color() {
   local hex="${PROJ_COLORS[$num]:-}"
   [ -z "$hex" ] && return 0
   local r=$((16#${hex:0:2})) g=$((16#${hex:2:2})) b=$((16#${hex:4:2}))
-  printf '\033]6;1;bg;red;brightness;%d\a' "$r"
+  printf '\033]6;1;bg;red;brightness;%d\a'   "$r"
   printf '\033]6;1;bg;green;brightness;%d\a' "$g"
-  printf '\033]6;1;bg;blue;brightness;%d\a' "$b"
+  printf '\033]6;1;bg;blue;brightness;%d\a'  "$b"
 }
 
-go_to() {
-  local num="$1"
-  local proj_dir="$SFC_ROOT/project_$num"
+# Attach the current terminal to one of the two sessions and exec zellij.
+attach_role() {
+  local n="$1" role="$2"
+  local proj_dir="$SFC_ROOT/project_$n"
   [ -d "$proj_dir" ] || { echo "No project at $proj_dir" >&2; exit 1; }
 
   local workdir; workdir="$(project_workdir "$proj_dir")"
-  set_tab_color "$num"
-  printf '\033]0;P%s\007' "$num"
+  local session layout
+  case "$role" in
+    me)     session="project-$n";        layout="sfc-me" ;;
+    claude) session="project-$n-claude"; layout="sfc-claude" ;;
+    *) echo "Unknown role: $role" >&2; exit 2 ;;
+  esac
 
-  # Already inside a zellij session — spawn a fresh iTerm2 tab for the target instead.
+  set_tab_color "$n"
+  printf '\033]0;P%s-%s\007' "$n" "$role"
+
   if [ -n "${ZELLIJ:-}" ]; then
-    if command -v osascript >/dev/null; then
-      osascript <<APPLESCRIPT >/dev/null
-tell application "iTerm2"
-  tell current window
-    create tab with default profile
-    tell current session of current tab to write text "proj $num"
-  end tell
-end tell
-APPLESCRIPT
-      exit 0
-    fi
-    echo "Already inside zellij session '$ZELLIJ_SESSION_NAME'. Detach (Ctrl-O d) and re-run, or run from a new terminal." >&2
+    echo "Already inside zellij session '$ZELLIJ_SESSION_NAME'. Detach (Ctrl-O d) first." >&2
     exit 1
   fi
 
-  local session="project-$num"
   cd "$workdir"
   if zellij list-sessions -s 2>/dev/null | awk '{print $1}' | grep -qx "$session"; then
     exec zellij attach "$session"
   else
-    exec zellij --layout sfc-project --session "$session"
+    exec zellij --layout "$layout" --session "$session"
   fi
 }
 
-picker() {
-  if ! command -v fzf >/dev/null; then
-    echo "fzf not installed; pass a number explicitly: proj <N>" >&2
-    exit 2
+# Open both windows for a project. The current terminal becomes the "me" window;
+# a new iTerm2 window is created for the "claude" window.
+open_both() {
+  local n="$1"
+
+  # Spawn the claude window via AppleScript first.
+  if command -v osascript >/dev/null; then
+    osascript >/dev/null <<APPLESCRIPT
+tell application "iTerm2"
+  activate
+  create window with default profile
+  tell current session of current window
+    write text "proj $n claude"
+  end tell
+end tell
+APPLESCRIPT
   fi
+
+  # If we're already inside zellij, spawn the me window in a new iTerm2 window
+  # too (we can't nest zellij sessions).
+  if [ -n "${ZELLIJ:-}" ]; then
+    if command -v osascript >/dev/null; then
+      osascript >/dev/null <<APPLESCRIPT
+tell application "iTerm2"
+  create window with default profile
+  tell current session of current window
+    write text "proj $n me"
+  end tell
+end tell
+APPLESCRIPT
+    fi
+    exit 0
+  fi
+
+  # Current terminal becomes the me window.
+  attach_role "$n" me
+}
+
+picker() {
+  command -v fzf >/dev/null || { echo "fzf not installed; use: proj <N>" >&2; exit 2; }
   local choices=()
   while read -r n; do
     local repo workdir branch=""
     workdir="$(project_workdir "$SFC_ROOT/project_$n")"
     repo="$(basename "$workdir")"
-    if [ -d "$workdir/.git" ]; then
-      branch=" $(git -C "$workdir" branch --show-current 2>/dev/null)"
-    fi
+    [ -d "$workdir/.git" ] && branch=" $(git -C "$workdir" branch --show-current 2>/dev/null)"
     choices+=("$n  $repo$branch")
   done < <(projects)
   local pick
   pick="$(printf '%s\n' "${choices[@]}" | fzf --prompt='project> ' --height 30%)" || exit 0
   [ -z "$pick" ] && exit 0
-  go_to "${pick%% *}"
+  open_both "${pick%% *}"
 }
 
 case "${1:-}" in
-  "" | pick)  picker ;;
-  list)       projects ;;
-  status)     exec pulse ;;
-  [1-9])      go_to "$1" ;;
-  *)          echo "Usage: proj [N|list|status|pick]" >&2; exit 2 ;;
+  "" | pick) picker ;;
+  list)      projects ;;
+  status)    exec pulse ;;
+  [1-9])
+    case "${2:-}" in
+      "")                  open_both "$1" ;;
+      me|m)                attach_role "$1" me ;;
+      claude|c|ai)         attach_role "$1" claude ;;
+      *) echo "Usage: proj $1 [me|claude]" >&2; exit 2 ;;
+    esac
+    ;;
+  *) echo "Usage: proj [N [me|claude] | list | status | pick]" >&2; exit 2 ;;
 esac
